@@ -235,7 +235,13 @@ h3 { font-size: 1rem; margin: var(--s5) 0 var(--s2); font-weight: 600; }
  * 因为广播预览那一行也是「`<p>` 里有 `<a><img>`」，两者在 CSS 里就分不开了，
  * 而它们该有的大小差着一倍。`<ul><li>` 是纯 Markdown 就能给出的结构区分。
  *
- * **选择器写 `.section-home ul`，不是 `.section-home main ul`**：`section-home` 这个
+ * **只罩封面列表，绝不能用裸 `.section-home ul`。** 首页最上面的广播预览里同样可能
+ * 出现正文无序列表（`<ul><li>` 列表要点）；裸 `.section-home ul` 会把正文要点压成
+ * `flex + nowrap + list-style: none + overflow: hidden`，圆点、缩进与换行一起丢失。
+ * 封面条的每一项都是 `<li><a href="…html"><img …></a></li>`，用 `:has(> li > a[href$=".html"] > img)`
+ * 精确区分封面条与正文要点列表。
+ *
+ * **选择器写 `.section-home ul…`，不是 `.section-home main ul…`**：`section-home` 这个
  * 类就挂在 `<main>` 自己身上（见 baseof.html），写成后者是在找 main 里面的 main
  * ——永远匹配不上，而 CSS 匹配不上不会报错，只是整段样式静悄悄地不生效。
  *
@@ -243,25 +249,26 @@ h3 { font-size: 1rem; margin: var(--s5) 0 var(--s2); font-weight: 600; }
  * 「有这么些东西」的一瞥，不是把 747 部电影摊开。右边一道渐隐，让「后面还有」
  * 看得出来，而不是像被切断了。
  */
-.section-home ul {
+.section-home ul:has(> li > a[href$=".html"] > img) {
   display: flex; flex-wrap: nowrap; gap: var(--s2);
   list-style: none; padding: 0; margin: 0 0 var(--s3);
   overflow: hidden;
 }
 /*
- * 右边那道渐隐**只给摆得满的行**。
+ * 右边那道渐隐**只给摆得满的封面行**。
  *
  * 它的意思是「后面还有」，而舞台剧只有 3 部作品——给一行 3 张图也淡出去的话，
  * 那是在暗示还有没显示出来的东西，而其实一个都没有。**页面不该暗示数据比实际多。**
  *
- * 用 `:has(> li:nth-child(10))` 数个数：10 张以上才可能溢出。老浏览器不认 `:has()`
- * 就是不淡出，只是少一点修饰。
+ * 用 `:has(> li:nth-child(10))` 数个数：10 张以上才可能溢出；并列
+ * `:has(> li > a[href$=".html"] > img)` 确保 10 条以上的广播正文列表不会被渐隐裁切。
+ * 两个并列 `:has()` 在规范里合法（不构成嵌套）。老浏览器不认 `:has()` 就是不淡出。
  */
-.section-home ul:has(> li:nth-child(10)) {
+.section-home ul:has(> li:nth-child(10)):has(> li > a[href$=".html"] > img) {
   -webkit-mask-image: linear-gradient(to right, #000 88%, transparent);
   mask-image: linear-gradient(to right, #000 88%, transparent);
 }
-.section-home ul img {
+.section-home ul:has(> li > a[href$=".html"] > img) img {
   /* **每张一样宽。** 用原始比例的话每张宽度都不同，一行下来右边参差不齐，看着
      像没加载完。与作品网格用同一套（`.grid img` 也是 2:3 + cover）——封面是目录
      的美术图，原图点一下就能看到，这里要的是整齐。 */
@@ -271,7 +278,7 @@ h3 { font-size: 1rem; margin: var(--s5) 0 var(--s2); font-weight: 600; }
   background: var(--bg-alt);
   transition: transform .12s ease;
 }
-.section-home ul a:hover img { transform: translateY(-2px); }
+.section-home ul:has(> li > a[href$=".html"] > img) a:hover img { transform: translateY(-2px); }
 
 /*
  * 广播预览里的作品封面：与广播页上的一样，小、浮在左边。
@@ -317,12 +324,12 @@ h3 { font-size: 1rem; margin: var(--s5) 0 var(--s2); font-weight: 600; }
  * 今天首页上那两条恰好都没有附图，所以这条一次都不生效——但那是**数据碰巧**：
  * 明天发一条带九张图的广播，它就成了首页最上面九张原图。与广播页给同一套上限。
  */
-.section-home p > a[href$=".jpg"] > img {
+.section-home p > a:not([href$=".html"]) > img {
   max-height: 9rem; max-width: 12rem; width: auto;
   margin: 0 var(--s2) var(--s2) 0;
   border: 1px solid var(--line); border-radius: var(--r1); background: var(--bg-alt);
 }
-.section-home p:has(> a[href$=".jpg"]) { clear: both; }
+.section-home p:has(> a:not([href$=".html"]) > img) { clear: both; }
 
 /*
  * 「看全部 N →」是这一行的出口，做成看得见的按钮而不是一句小字。
@@ -343,7 +350,7 @@ h3 { font-size: 1rem; margin: var(--s5) 0 var(--s2); font-weight: 600; }
  * 并且**让两条规则共用同一个 `p` 判据**——共用之后，这个判据要么两条一起生效、
  * 要么两条一起失效，不会再出现「一条中一条不中」这种只看得见一半的坏法。
  */
-.section-home p:not(:has(img)):has(> a:only-child:not([title])) {
+.section-home p:not(:has(img)):has(> a[href$="/index.html"]:not([href^="http"]):only-child:not([title])) {
   clear: both;
   /* **上边距写死，不跟着上一个元素走。** 这个按钮上面可能是三种东西，各自的下边距
      都不一样：封面条 `<ul>`（12px）、广播正文 `<p>`（1em）、一个没有封面的
@@ -351,20 +358,20 @@ h3 { font-size: 1rem; margin: var(--s5) 0 var(--s2); font-weight: 600; }
   margin-top: var(--s4);
 }
 /*
- * **`:not([title])` 把广播的出处排除在外。**
+ * **`:not([title])` 排掉广播出处，`[href$="/index.html"]:not([href^="http"])` 排掉正文行内链接。**
  *
- * 这条规则说的是「首页每一节末尾那个『看全部 →』」，而它写的是「整段只有一个
- * 链接的那一段」——在只有那种按钮长这样的年代，两者恰好等价。广播预览带上出处
- * 之后就分了家：出处被画成了一个跟「看全部 1344 →」一模一样的胶囊，
- * 而它既不是导航、也不通向站内。判据用 title，与广播页那边是同一把钥匙
- * （生成器写死的 SOURCE_LINK_TITLE），只是从另一侧用。
+ * CSS 的 `:only-child` 只数元素子节点、忽略文本节点：广播正文里写一句
+ * 「一个站外链接 <a href="https://doubak.com/">…</a> 和一段文本」时，那个 `<a>` 同样是
+ * 段落里唯一的子元素。不限定目标路径的话，正文里的普通外链或无封面作品链接会被画成一枚
+ * 跟「看全部 3491 条 →」一模一样的胶囊按钮。首页所有「看全部 →」出口都指向站内小节或
+ * 状态筛选页（`./…/index.html`），按此精确匹配即可与正文链接彻底分离。
  */
-.section-home p:not(:has(img)) > a:only-child:not([title]) {
+.section-home p:not(:has(img)) > a[href$="/index.html"]:not([href^="http"]):only-child:not([title]) {
   display: inline-block; font-size: .9rem; line-height: 1.9;
   padding: 0 var(--s3); border-radius: 999px;
   border: 1px solid var(--brand-line); background: var(--brand-soft);
 }
-.section-home p:not(:has(img)) > a:only-child:not([title]):hover {
+.section-home p:not(:has(img)) > a[href$="/index.html"]:not([href^="http"]):only-child:not([title]):hover {
   border-color: var(--brand); text-decoration: none;
 }
 
@@ -436,8 +443,8 @@ article img { max-width: 100%; height: auto; border-radius: var(--r2); }
  * 两个毛病都只在**封面与文字同在一个链接里**时才出现，而那正是上一版刚改成的形状
  * ——加封面时改了 Markdown，却没想到这条早就写好的样式会跟着罩上来。
  */
-.section-broadcast .entry p a:not([href$=".html"]),
-.section-broadcast article p a:not([href$=".html"]) { display: inline-block; line-height: 0; }
+.section-broadcast .entry p a:not([href$=".html"]):has(> img),
+.section-broadcast article p a:not([href$=".html"]):has(> img) { display: inline-block; line-height: 0; }
 .section-broadcast .entry p img,
 .section-broadcast article p img {
   /* 两个上限一起给，**不裁**：图按比例缩到这个框里，一点内容都不少。
@@ -490,7 +497,7 @@ article img { max-width: 100%; height: auto; border-radius: var(--r2); }
  * 封闭集合已经栽过四次。真出现时不加这条也只是缩略图那一排被封面顶进去一点，
  * 所以 `:has()` 在老浏览器上不生效也无所谓。
  */
-.section-broadcast p:has(> a[href$=".jpg"]) { clear: both; }
+.section-broadcast p:has(> a:not([href$=".html"]) > img) { clear: both; }
 
 /* **只有一张图的时候放大些。** 29 条带图广播里 13 条只有一张——那多半是特意
    发的一张照片，缩成缩略图就没什么可看的了。仍然远不到铺满屏幕。 */
